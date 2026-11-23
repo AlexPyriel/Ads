@@ -9,13 +9,13 @@ namespace GDF.Ads
         /// <summary>User closed the ad before the reward threshold; no reward.</summary>
         Skipped = 1,
 
-        /// <summary>The ad failed to load or play (network error, fill failure, SDK not initialized).</summary>
+        /// <summary>
+        /// The ad failed to load within the load timeout or to play (network error, fill failure, SDK not initialized,
+        /// adapter exception), or another ad is on screen.
+        /// </summary>
         Failed = 2,
 
         /// <summary>The daily cap is reached and the request was refused before hitting the vendor.</summary>
         CapReached = 3,
-
-        /// <summary>Ads are disabled (IAP removed ads) and the request was refused.</summary>
-        Disabled = 4,
     }
 }

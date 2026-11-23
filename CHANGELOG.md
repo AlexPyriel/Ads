@@ -1,5 +1,27 @@
 # Changelog
 
+## [3.0.0] - 2026-11-23
+
+Remove-ads no longer blocks rewarded videos: `EAdsRewardedResult.Disabled` is removed. Code that granted the reward on
+`Disabled` now gets the normal rewarded flow.
+
+### Changed
+
+- Rewarded videos ignore the remove-ads flag and keep their daily caps.
+- `EAdsRewardedResult.Disabled` is removed.
+- `SetAdsDisabled` saves before it applies and throws when the save fails.
+- `AdsService` takes an optional load timeout (10 s by default); `AdsVContainerInstaller.WithLoadTimeout` sets it.
+- The constructor reads the state and writes nothing.
+- Depends on `com.gdf.local-data-storage >= 4.0.0`.
+
+### Fixed
+
+- A remove-ads purchase whose save failed is no longer lost on retry.
+- Parallel rewarded calls no longer exceed the daily cap; a reward arriving after midnight counts for the new day.
+- A load that never finishes fails the attempt after the load timeout; the README adapter example removes its handlers.
+- No ad is shown after remove-ads is bought during the load, or before the SDK initializer reports ready.
+- An adapter exception returns a failure and publishes it.
+
 ## [2.0.0] - 2026-11-06
 
 Breaking release. Outcomes are published as MessagePipe messages instead of C# events.

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using GDF.Ads.Messages;
+using GDF.Ads.Tests.EditMode.Fakes;
 using LocalDataStorage;
 using MessagePipe;
 using NUnit.Framework;
@@ -63,20 +64,6 @@ namespace GDF.Ads.Tests.EditMode
             Assert.Throws<ArgumentNullException>(() => new Internal.AdsService(null, null, null, null, _storage, _rewardedPublisher, null, _disabledPublisher));
             Assert.Throws<ArgumentNullException>(() => new Internal.AdsService(null, null, null, null, _storage, _rewardedPublisher, _interstitialPublisher, null));
         }
-
-        [UnityTest]
-        public IEnumerator Rewarded_WithDisabledFlag_ReturnsDisabled_AndPublishesIt() => UniTask.ToCoroutine(async () =>
-        {
-            FakeRewarded rewarded = new FakeRewarded { Next = EAdsRewardedResult.Rewarded };
-            Internal.AdsService service = CreateService(rewarded: rewarded);
-
-            service.SetAdsDisabled(true);
-            EAdsRewardedResult result = await service.ShowRewardedAsync("placement_1");
-
-            Assert.AreEqual(EAdsRewardedResult.Disabled, result);
-            Assert.AreEqual(0, rewarded.ShowCalls, "Vendor adapter must not be hit when ads are disabled.");
-            AssertSingleRewarded("placement_1", EAdsRewardedResult.Disabled);
-        });
 
         [UnityTest]
         public IEnumerator Rewarded_ReachesCap_ReturnsCapReached_AndPublishesEveryAttempt() => UniTask.ToCoroutine(async () =>
@@ -215,32 +202,6 @@ namespace GDF.Ads.Tests.EditMode
                 ShowCalls++;
                 return UniTask.FromResult(Next);
             }
-        }
-
-        private sealed class InMemoryStorage : ILocalDataStorage
-        {
-            private readonly Dictionary<Type, LocalData> _store = new();
-            public event Action<Type> DataSaved;
-            public event Action<Type> DataDeleted;
-            public event Action AllDeleted;
-            public void Save<T>(T data) where T : LocalData { _store[typeof(T)] = data; DataSaved?.Invoke(typeof(T)); }
-            public void Save<T>(string slot, T data) where T : LocalData => Save(data);
-            public bool TryLoad<T>(out T data) where T : LocalData
-            {
-                if (_store.TryGetValue(typeof(T), out LocalData stored) && stored is T typed) { data = typed; return true; }
-                data = null; return false;
-            }
-            public bool TryLoad<T>(string slot, out T data) where T : LocalData => TryLoad(out data);
-            public void Delete<T>() where T : LocalData { _store.Remove(typeof(T)); DataDeleted?.Invoke(typeof(T)); }
-            public void Delete<T>(string slot) where T : LocalData => Delete<T>();
-            public IEnumerable<string> ListSlots<T>() where T : LocalData => _store.ContainsKey(typeof(T)) ? new[] { string.Empty } : Array.Empty<string>();
-            public void DeleteAll() { _store.Clear(); AllDeleted?.Invoke(); }
-            public UniTask SaveAsync<T>(T data, CancellationToken ct = default) where T : LocalData { Save(data); return UniTask.CompletedTask; }
-            public UniTask SaveAsync<T>(string slot, T data, CancellationToken ct = default) where T : LocalData { Save(data); return UniTask.CompletedTask; }
-            public UniTask<(bool Found, T Data)> TryLoadAsync<T>(CancellationToken ct = default) where T : LocalData => UniTask.FromResult<(bool, T)>((TryLoad(out T d), d));
-            public UniTask<(bool Found, T Data)> TryLoadAsync<T>(string slot, CancellationToken ct = default) where T : LocalData => UniTask.FromResult<(bool, T)>((TryLoad(out T d), d));
-            public UniTask DeleteAsync<T>(string slot = "", CancellationToken ct = default) where T : LocalData { Delete<T>(); return UniTask.CompletedTask; }
-            public UniTask DeleteAllAsync(CancellationToken ct = default) { DeleteAll(); return UniTask.CompletedTask; }
         }
     }
 }

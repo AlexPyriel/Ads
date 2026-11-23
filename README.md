@@ -12,8 +12,12 @@ Assembly name: `GDF.Ads`
 - `IAdsService` facade: `InitializeAsync`, `ShowBanner` / `HideBanner`, `ShowInterstitialAsync`, `ShowRewardedAsync`, `SetRewardedDailyCap`, `SetAdsDisabled`.
 - Vendor-side interfaces game code never touches directly: `IAdsInitializer`, `IAdsBanner`, `IAdsInterstitial`, `IAdsRewarded`.
 - Per-placement **daily cap** on rewarded videos with UTC day roll-over.
-- **Remove-ads** flag toggled by IAP; disables banners and interstitials and short-circuits rewarded calls.
-- Rewarded outcome enum (`Rewarded`, `Skipped`, `Failed`, `CapReached`, `Disabled`) — one return value per attempt.
+- **Remove-ads** flag toggled by IAP; disables banners and interstitials. Rewarded videos stay available within their
+  daily caps: the player starts them on purpose, so buying remove-ads does not take the rewards away.
+- Rewarded outcome enum (`Rewarded`, `Skipped`, `Failed`, `CapReached`) — one return value per attempt.
+- One ad on screen at a time; a load that does not finish within the load timeout (10 s, `WithLoadTimeout`) fails the
+  attempt; nothing is shown before the SDK initializer reports ready; an adapter exception becomes a failure.
+- The remove-ads flag is saved before it applies: a failed save throws and the purchase can be applied again.
 - Persistence through `com.gdf.local-data-storage` (`AdsStateData` with caps + per-UTC-day counters + disabled flag).
 - Optional channels: pass only the adapters your game actually uses — banner-less or interstitial-less games stay valid.
 - MessagePipe messages for every outcome: `RewardedAdFinishedMessage`, `InterstitialAdFinishedMessage`,
@@ -23,7 +27,7 @@ Assembly name: `GDF.Ads`
 ## Requirements
 
 - Unity `6000.0+`
-- `com.gdf.local-data-storage` `3.0.0+`
+- `com.gdf.local-data-storage` `4.0.0+`
 - `com.cysharp.unitask`
 - `com.cysharp.messagepipe` `1.8.2+` (required). The host registers MessagePipe once at its composition root;
   the package installer does not.
@@ -36,7 +40,7 @@ Assembly name: `GDF.Ads`
 Add this dependency to `Packages/manifest.json`:
 
 ```json
-"com.gdf.ads": "https://github.com/AlexPyriel/Ads.git#v2.0.0"
+"com.gdf.ads": "https://github.com/AlexPyriel/Ads.git#v3.0.0"
 ```
 
 For development tracking (not recommended for production), use `#main` instead of a tag.
@@ -44,15 +48,18 @@ For development tracking (not recommended for production), use `#main` instead o
 You can also install it from Unity Package Manager:
 
 - `Window -> Package Manager -> + -> Add package from git URL...`
-- `https://github.com/AlexPyriel/Ads.git#v2.0.0`
+- `https://github.com/AlexPyriel/Ads.git#v3.0.0`
 
 ## Usage
 
 ### 1. Author vendor adapters
 
-Implement the four interfaces once per vendor. Minimal AppLovin shim for rewarded video:
+Implement the four interfaces once per vendor. Minimal AppLovin shim for rewarded video. It removes its handlers
+after every show and finishes the show on every callback the SDK can send; the facade gives up on a load that takes
+longer than its load timeout, so `Load` may simply wait for readiness:
 
 ```csharp
+using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using GDF.Ads;
@@ -61,25 +68,45 @@ public sealed class AppLovinRewarded : IAdsRewarded
 {
     private readonly string _adUnit;
 
+    public AppLovinRewarded(string adUnit) => _adUnit = adUnit;
+
     public bool IsReady => MaxSdk.IsRewardedAdReady(_adUnit);
 
     public async UniTask Load(CancellationToken cancellationToken = default)
     {
         MaxSdk.LoadRewardedAd(_adUnit);
-        await UniTask.WaitUntil(() => IsReady || cancellationToken.IsCancellationRequested);
+        await UniTask.WaitUntil(() => IsReady, cancellationToken: cancellationToken);
     }
 
     public async UniTask<EAdsRewardedResult> Show(CancellationToken cancellationToken = default)
     {
-        UniTaskCompletionSource<EAdsRewardedResult> tcs = new();
-        MaxSdkCallbacks.Rewarded.OnAdReceivedRewardEvent += (_, _) => tcs.TrySetResult(EAdsRewardedResult.Rewarded);
-        MaxSdkCallbacks.Rewarded.OnAdHiddenEvent += _ => tcs.TrySetResult(EAdsRewardedResult.Skipped);
-        MaxSdkCallbacks.Rewarded.OnAdDisplayFailedEvent += (_, _) => tcs.TrySetResult(EAdsRewardedResult.Failed);
-        MaxSdk.ShowRewardedAd(_adUnit);
-        return await tcs.Task.AttachExternalCancellation(cancellationToken);
+        UniTaskCompletionSource<EAdsRewardedResult> result = new();
+        bool rewarded = false;
+
+        void OnReward(string _, MaxSdkBase.Reward __, MaxSdkBase.AdInfo ___) => rewarded = true;
+        void OnHidden(string _, MaxSdkBase.AdInfo __) =>
+            result.TrySetResult(rewarded ? EAdsRewardedResult.Rewarded : EAdsRewardedResult.Skipped);
+        void OnFailed(string _, MaxSdkBase.ErrorInfo __, MaxSdkBase.AdInfo ___) => result.TrySetResult(EAdsRewardedResult.Failed);
+
+        MaxSdkCallbacks.Rewarded.OnAdReceivedRewardEvent += OnReward;
+        MaxSdkCallbacks.Rewarded.OnAdHiddenEvent += OnHidden;
+        MaxSdkCallbacks.Rewarded.OnAdDisplayFailedEvent += OnFailed;
+        try
+        {
+            MaxSdk.ShowRewardedAd(_adUnit);
+            return await result.Task.AttachExternalCancellation(cancellationToken);
+        }
+        finally
+        {
+            MaxSdkCallbacks.Rewarded.OnAdReceivedRewardEvent -= OnReward;
+            MaxSdkCallbacks.Rewarded.OnAdHiddenEvent -= OnHidden;
+            MaxSdkCallbacks.Rewarded.OnAdDisplayFailedEvent -= OnFailed;
+        }
     }
 }
 ```
+
+Callback and method signatures match the AppLovin MAX Unity plugin 8.6.6.
 
 ### 2. Register the service
 
@@ -122,7 +149,6 @@ switch (result)
 {
     case EAdsRewardedResult.Rewarded: GrantHint(); break;
     case EAdsRewardedResult.CapReached: ShowSoftWall(); break;
-    case EAdsRewardedResult.Disabled: GrantHint(); break;   // remove-ads players still get the content
 }
 ```
 
@@ -131,8 +157,11 @@ switch (result)
 ```csharp
 using GDF.Ads;
 
+// Throws when the flag cannot be saved; keep the purchase pending and call again (for example on the next launch).
 public void OnRemoveAdsPurchased() => _ads.SetAdsDisabled(true);
 ```
+
+Remove-ads hides banners and stops interstitials. Rewarded videos keep working within their caps.
 
 ### 6. React to outcomes elsewhere
 
@@ -149,7 +178,7 @@ _adsDisabledChanged.Subscribe(message => _bannerSlot.SetActive(!message.Disabled
 ```
 
 `ShowRewardedAsync` and `ShowInterstitialAsync` publish exactly one message per call, with the returned outcome,
-including `Disabled`, `CapReached` and `Failed`. A cancelled call publishes nothing. `AdsDisabledChangedMessage`
+including `CapReached` and `Failed`. A cancelled call publishes nothing. `AdsDisabledChangedMessage`
 is published only when the flag actually flips.
 
 ## Assembly Definition Notes

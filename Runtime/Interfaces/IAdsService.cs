@@ -13,7 +13,10 @@ namespace GDF.Ads
     /// </summary>
     public interface IAdsService
     {
-        /// <summary>Whether ads are disabled (IAP removed ads). Governs banner/interstitial calls.</summary>
+        /// <summary>
+        /// Whether ads are disabled (IAP removed ads). Governs banners and interstitials only: rewarded videos are
+        /// shown on the player's request and stay available within their daily caps.
+        /// </summary>
         public bool AdsDisabled { get; }
 
         /// <summary>Initializes the vendor SDK through the registered <see cref="IAdsInitializer"/>.</summary>
@@ -26,15 +29,18 @@ namespace GDF.Ads
         public void HideBanner();
 
         /// <summary>
-        /// Shows an interstitial. Returns <see langword="false"/> when disabled, not initialized or when
-        /// the vendor refused to serve. Publishes <see cref="Messages.InterstitialAdFinishedMessage"/> with
+        /// Shows an interstitial. Returns <see langword="false"/> when disabled, before the SDK is initialized, while
+        /// another ad is on screen, when the ad does not load within the load timeout, or when the vendor refused to
+        /// serve or threw. Publishes <see cref="Messages.InterstitialAdFinishedMessage"/> with
         /// the same outcome unless the call is cancelled.
         /// </summary>
         public UniTask<bool> ShowInterstitialAsync(string placement, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Shows a rewarded video for a placement. Enforces the per-placement daily cap and the
-        /// global disabled flag before hitting the vendor. Publishes
+        /// Shows a rewarded video for a placement. Enforces the per-placement daily cap before hitting the vendor; the
+        /// remove-ads flag does not apply. Returns <see cref="EAdsRewardedResult.Failed"/> before the SDK is
+        /// initialized, while another ad is on screen, when the ad does not load within the load timeout, or when the
+        /// adapter throws. A reward counts toward the UTC day on which it arrives. Publishes
         /// <see cref="Messages.RewardedAdFinishedMessage"/> with the returned result unless the call is cancelled.
         /// </summary>
         public UniTask<EAdsRewardedResult> ShowRewardedAsync(string placement, CancellationToken cancellationToken = default);
@@ -50,8 +56,10 @@ namespace GDF.Ads
 
         /// <summary>
         /// Flips the global disabled flag (typically called after an IAP "remove ads" grant). Publishes
-        /// <see cref="Messages.AdsDisabledChangedMessage"/> only when the value actually changes.
+        /// <see cref="Messages.AdsDisabledChangedMessage"/> only when the value actually changes. The flag is saved
+        /// before it applies.
         /// </summary>
+        /// <exception cref="System.Exception">The storage could not save the flag; it is unchanged and the call can be retried.</exception>
         public void SetAdsDisabled(bool disabled);
     }
 }
