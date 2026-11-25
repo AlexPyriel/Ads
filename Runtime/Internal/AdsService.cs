@@ -32,7 +32,6 @@ namespace GDF.Ads.Internal
         private readonly IPublisher<InterstitialAdFinishedMessage> _interstitialFinishedPublisher;
         private readonly IPublisher<AdsDisabledChangedMessage> _adsDisabledChangedPublisher;
         private readonly TimeSpan _loadTimeout;
-        private readonly Func<DateTime> _utcNow;
         private readonly Dictionary<string, int> _caps = new();
         private readonly Dictionary<string, int> _counters = new();
 
@@ -63,22 +62,6 @@ namespace GDF.Ads.Internal
             IPublisher<InterstitialAdFinishedMessage> interstitialFinishedPublisher,
             IPublisher<AdsDisabledChangedMessage> adsDisabledChangedPublisher,
             TimeSpan? loadTimeout = null)
-            : this(initializer, banner, interstitial, rewarded, storage, rewardedFinishedPublisher, interstitialFinishedPublisher,
-                adsDisabledChangedPublisher, loadTimeout ?? DefaultLoadTimeout, () => DateTime.UtcNow)
-        {
-        }
-
-        internal AdsService(
-            IAdsInitializer initializer,
-            IAdsBanner banner,
-            IAdsInterstitial interstitial,
-            IAdsRewarded rewarded,
-            ILocalDataStorage storage,
-            IPublisher<RewardedAdFinishedMessage> rewardedFinishedPublisher,
-            IPublisher<InterstitialAdFinishedMessage> interstitialFinishedPublisher,
-            IPublisher<AdsDisabledChangedMessage> adsDisabledChangedPublisher,
-            TimeSpan loadTimeout,
-            Func<DateTime> utcNow)
         {
             _initializer = initializer;
             _banner = banner;
@@ -88,10 +71,12 @@ namespace GDF.Ads.Internal
             _rewardedFinishedPublisher = rewardedFinishedPublisher ?? throw new ArgumentNullException(nameof(rewardedFinishedPublisher));
             _interstitialFinishedPublisher = interstitialFinishedPublisher ?? throw new ArgumentNullException(nameof(interstitialFinishedPublisher));
             _adsDisabledChangedPublisher = adsDisabledChangedPublisher ?? throw new ArgumentNullException(nameof(adsDisabledChangedPublisher));
-            _loadTimeout = loadTimeout > TimeSpan.Zero ? loadTimeout : DefaultLoadTimeout;
-            _utcNow = utcNow ?? throw new ArgumentNullException(nameof(utcNow));
+            _loadTimeout = loadTimeout > TimeSpan.Zero ? loadTimeout.Value : DefaultLoadTimeout;
             LoadState();
         }
+
+        /// <summary>UTC clock for the daily caps; tests replace it. Not a constructor parameter, so every DI container picks the public constructor.</summary>
+        internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
 
         /// <inheritdoc />
         public bool AdsDisabled => _adsDisabled;
@@ -350,7 +335,7 @@ namespace GDF.Ads.Internal
 
         private int CurrentUtcDay()
         {
-            DateTime now = _utcNow();
+            DateTime now = UtcNow();
             return now.Year * 10000 + now.Month * 100 + now.Day;
         }
     }

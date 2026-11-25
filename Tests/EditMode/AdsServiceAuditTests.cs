@@ -209,7 +209,9 @@ namespace GDF.Ads.Tests.EditMode
                 _pipe.GetRequiredService<IPublisher<RewardedAdFinishedMessage>>(),
                 _pipe.GetRequiredService<IPublisher<InterstitialAdFinishedMessage>>(),
                 _pipe.GetRequiredService<IPublisher<AdsDisabledChangedMessage>>(),
-                ShortTimeout,
-                () => _now);
+                ShortTimeout)
+            {
+                UtcNow = () => _now,
+            };
     }
 }
