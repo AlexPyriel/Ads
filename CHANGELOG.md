@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.0.0] - 2026-11-23
+## [3.0.0] - 2026-11-29
 
 Remove-ads no longer blocks rewarded videos: `EAdsRewardedResult.Disabled` is removed. Code that granted the reward on
 `Disabled` now gets the normal rewarded flow.
