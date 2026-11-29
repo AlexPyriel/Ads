@@ -42,8 +42,8 @@ numbers from a package's own `dependencies`, so it cannot fetch git-hosted ones 
 already has:
 
 ```json
-"com.gdf.ads": "https://github.com/AlexPyriel/Ads.git#v3.0.0",
-"com.gdf.local-data-storage": "https://github.com/AlexPyriel/LocalDataStorage.git#v4.0.0",
+"com.gdf.ads": "https://github.com/AlexPyriel/Ads.git#v4.0.0",
+"com.gdf.local-data-storage": "https://github.com/AlexPyriel/LocalDataStorage.git#v5.0.0",
 "com.cysharp.unitask": "https://github.com/Cysharp/UniTask.git?path=src/UniTask/Assets/Plugins/UniTask#2.5.11",
 "com.cysharp.messagepipe": "https://github.com/Cysharp/MessagePipe.git?path=src/MessagePipe.Unity/Assets/Plugins/MessagePipe#1.8.2"
 ```
@@ -53,7 +53,7 @@ For development tracking (not recommended for production), use `#main` instead o
 You can also install it from Unity Package Manager:
 
 - `Window -> Package Manager -> + -> Add package from git URL...`
-- `https://github.com/AlexPyriel/Ads.git#v3.0.0`
+- `https://github.com/AlexPyriel/Ads.git#v4.0.0`
 
 ## Usage
 
@@ -117,7 +117,7 @@ Callback and method signatures match the AppLovin MAX Unity plugin 8.6.6.
 
 ```csharp
 using GDF.Ads.Installers.VContainer;
-using LocalDataStorage.Installers.VContainer;
+using GDF.LocalDataStorage.Installers.VContainer;
 using MessagePipe;
 using VContainer;
 
@@ -205,7 +205,7 @@ Zenject (`MessagePipe.Zenject`, in the `ProjectContext` installer):
 using GDF.Ads;
 using GDF.Ads.Internal;
 using GDF.Ads.Messages;
-using LocalDataStorage;
+using GDF.LocalDataStorage;
 using MessagePipe;
 
 MessagePipeOptions options = Container.BindMessagePipe();
@@ -229,7 +229,7 @@ using System;
 using GDF.Ads;
 using GDF.Ads.Internal;
 using GDF.Ads.Messages;
-using LocalDataStorage;
+using GDF.LocalDataStorage;
 using MessagePipe;
 
 BuiltinContainerBuilder pipe = new BuiltinContainerBuilder();

@@ -4,7 +4,7 @@ using System.Threading;
 using GDF.Ads.Data;
 using GDF.Ads.Messages;
 using Cysharp.Threading.Tasks;
-using LocalDataStorage;
+using GDF.LocalDataStorage;
 using MessagePipe;
 using UnityEngine;
 

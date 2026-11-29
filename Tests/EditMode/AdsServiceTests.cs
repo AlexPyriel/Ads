@@ -5,7 +5,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using GDF.Ads.Messages;
 using GDF.Ads.Tests.EditMode.Fakes;
-using LocalDataStorage;
+using GDF.LocalDataStorage;
 using MessagePipe;
 using NUnit.Framework;
 using UnityEngine.TestTools;

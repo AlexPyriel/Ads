@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.0] - Unreleased
+
+### Changed (breaking)
+
+- Requires `com.gdf.local-data-storage` 5.0.0, whose namespace is `GDF.LocalDataStorage`. The package's own API does
+  not change.
+
 ## [3.0.0] - 2026-11-29
 
 Remove-ads no longer blocks rewarded videos: `EAdsRewardedResult.Disabled` is removed. Code that granted the reward on

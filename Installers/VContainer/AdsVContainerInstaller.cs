@@ -1,5 +1,5 @@
 using GDF.Ads.Messages;
-using LocalDataStorage;
+using GDF.LocalDataStorage;
 using MessagePipe;
 using VContainer;
 using VContainer.Unity;
