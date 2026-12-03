@@ -11,7 +11,8 @@ Assembly name: `GDF.Ads`
 
 - `IAdsService` facade: `InitializeAsync`, `ShowBanner` / `HideBanner`, `ShowInterstitialAsync`, `ShowRewardedAsync`, `SetRewardedDailyCap`, `SetAdsDisabled`.
 - Vendor-side interfaces game code never touches directly: `IAdsInitializer`, `IAdsBanner`, `IAdsInterstitial`, `IAdsRewarded`.
-- Per-placement **daily cap** on rewarded videos with UTC day roll-over.
+- Per-placement **daily cap** on rewarded videos with UTC day roll-over. The day comes from the device clock by
+  default; a game passes its own `IAdsClock` (one that never goes back, or one tests and debug tools can move).
 - **Remove-ads** flag toggled by IAP; disables banners and interstitials. Rewarded videos stay available within their
   daily caps: the player starts them on purpose, so buying remove-ads does not take the rewards away.
 - Rewarded outcome enum (`Rewarded`, `Skipped`, `Failed`, `CapReached`) — one return value per attempt.
@@ -27,7 +28,7 @@ Assembly name: `GDF.Ads`
 ## Requirements
 
 - Unity `6000.0+`
-- `com.gdf.local-data-storage` `4.0.0+`
+- `com.gdf.local-data-storage` `6.0.0+`
 - `com.cysharp.unitask`
 - `com.cysharp.messagepipe` `1.8.2+` (required). The host registers MessagePipe once at its composition root;
   the package installer does not.
@@ -42,8 +43,8 @@ numbers from a package's own `dependencies`, so it cannot fetch git-hosted ones 
 already has:
 
 ```json
-"com.gdf.ads": "https://github.com/AlexPyriel/Ads.git#v4.0.1",
-"com.gdf.local-data-storage": "https://github.com/AlexPyriel/LocalDataStorage.git#v5.0.1",
+"com.gdf.ads": "https://github.com/AlexPyriel/Ads.git#v5.0.0",
+"com.gdf.local-data-storage": "https://github.com/AlexPyriel/LocalDataStorage.git#v6.0.0",
 "com.cysharp.unitask": "https://github.com/Cysharp/UniTask.git?path=src/UniTask/Assets/Plugins/UniTask#2.5.11",
 "com.cysharp.messagepipe": "https://github.com/Cysharp/MessagePipe.git?path=src/MessagePipe.Unity/Assets/Plugins/MessagePipe#1.8.2"
 ```
@@ -53,7 +54,7 @@ For development tracking (not recommended for production), use `#main` instead o
 You can also install it from Unity Package Manager:
 
 - `Window -> Package Manager -> + -> Add package from git URL...`
-- `https://github.com/AlexPyriel/Ads.git#v4.0.1`
+- `https://github.com/AlexPyriel/Ads.git#v5.0.0`
 
 ## Usage
 
@@ -134,6 +135,13 @@ protected override void Configure(IContainerBuilder builder)
 }
 ```
 
+To count the days on the game's clock, implement `IAdsClock` and pass its type; the container creates it, so it can
+take the game's services:
+
+```csharp
+new AdsVContainerInstaller().WithClock<GameClock>().Install(builder);   // GameClock : IAdsClock
+```
+
 ### 3. Initialize and configure caps at startup
 
 ```csharp
@@ -186,6 +194,12 @@ _adsDisabledChanged.Subscribe(message => _bannerSlot.SetActive(!message.Disabled
 including `CapReached` and `Failed`. A cancelled call publishes nothing. `AdsDisabledChangedMessage`
 is published only when the flag actually flips.
 
+## Upgrading from 4.x
+
+- Requires `com.gdf.local-data-storage` 6.0.0.
+- `AdsService` takes an `IAdsClock` after the storage. The VContainer installer registers the device clock by
+  itself; Zenject and Reflex factories pass one as shown below.
+
 ## Assembly Definition Notes
 
 `GDF.Ads` is a dedicated runtime assembly that depends on `GDF.LocalDataStorage`, `UniTask` and
@@ -216,6 +230,7 @@ Container.BindMessageBroker<AdsDisabledChangedMessage>(options);
 Container.Bind<IAdsService>().FromMethod(context => new AdsService(
         new AppLovinInitializer(), null, new AppLovinInterstitial(), new AppLovinRewarded(),
         context.Container.Resolve<ILocalDataStorage>(),
+        new SystemAdsClock(),   // or the game's clock
         context.Container.Resolve<IPublisher<RewardedAdFinishedMessage>>(),
         context.Container.Resolve<IPublisher<InterstitialAdFinishedMessage>>(),
         context.Container.Resolve<IPublisher<AdsDisabledChangedMessage>>()))
@@ -245,6 +260,7 @@ builder.AddSingleton(provider.GetRequiredService<ISubscriber<RewardedAdFinishedM
 builder.AddSingleton(container => new AdsService(
         new AppLovinInitializer(), null, new AppLovinInterstitial(), new AppLovinRewarded(),
         container.Resolve<ILocalDataStorage>(),
+        new SystemAdsClock(),   // or the game's clock
         provider.GetRequiredService<IPublisher<RewardedAdFinishedMessage>>(),
         provider.GetRequiredService<IPublisher<InterstitialAdFinishedMessage>>(),
         provider.GetRequiredService<IPublisher<AdsDisabledChangedMessage>>()),

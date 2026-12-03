@@ -19,6 +19,7 @@ namespace GDF.Ads.Installers.VContainer
         private IAdsInterstitial _interstitial;
         private IAdsRewarded _rewarded;
         private System.TimeSpan? _loadTimeout;
+        private System.Action<IContainerBuilder> _registerClock = RegisterDeviceClock;
 
         /// <summary>Sets the vendor SDK initializer.</summary>
         /// <param name="initializer">Adapter instance.</param>
@@ -42,15 +43,29 @@ namespace GDF.Ads.Installers.VContainer
         /// <returns>This installer, for chaining.</returns>
         public AdsVContainerInstaller WithLoadTimeout(System.TimeSpan loadTimeout) { _loadTimeout = loadTimeout; return this; }
 
+        /// <summary>
+        /// Uses the game's clock for the daily caps instead of the device clock. The container creates
+        /// <typeparamref name="TClock"/>, so it can take services of the game, such as a clock that never goes back.
+        /// </summary>
+        /// <typeparam name="TClock">The game's clock.</typeparam>
+        public AdsVContainerInstaller WithClock<TClock>()
+            where TClock : class, IAdsClock
+        {
+            _registerClock = builder => builder.Register<TClock>(Lifetime.Singleton).As<IAdsClock>();
+            return this;
+        }
+
         /// <inheritdoc />
         public void Install(IContainerBuilder builder)
         {
+            _registerClock(builder);
             builder.Register(resolver => new Internal.AdsService(
                     _initializer,
                     _banner,
                     _interstitial,
                     _rewarded,
                     resolver.Resolve<ILocalDataStorage>(),
+                    resolver.Resolve<IAdsClock>(),
                     resolver.Resolve<IPublisher<RewardedAdFinishedMessage>>(),
                     resolver.Resolve<IPublisher<InterstitialAdFinishedMessage>>(),
                     resolver.Resolve<IPublisher<AdsDisabledChangedMessage>>(),
@@ -58,5 +73,8 @@ namespace GDF.Ads.Installers.VContainer
                 Lifetime.Singleton)
                 .As<IAdsService>();
         }
+
+        private static void RegisterDeviceClock(IContainerBuilder builder) =>
+            builder.Register<Internal.SystemAdsClock>(Lifetime.Singleton).As<IAdsClock>();
     }
 }

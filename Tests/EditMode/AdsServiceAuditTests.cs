@@ -205,13 +205,10 @@ namespace GDF.Ads.Tests.EditMode
         });
 
         private Internal.AdsService Create(IAdsInitializer initializer = null, IAdsInterstitial interstitial = null, IAdsRewarded rewarded = null) =>
-            new(initializer, null, interstitial, rewarded, _storage,
+            new(initializer, null, interstitial, rewarded, _storage, new FakeAdsClock(() => _now),
                 _pipe.GetRequiredService<IPublisher<RewardedAdFinishedMessage>>(),
                 _pipe.GetRequiredService<IPublisher<InterstitialAdFinishedMessage>>(),
                 _pipe.GetRequiredService<IPublisher<AdsDisabledChangedMessage>>(),
-                ShortTimeout)
-            {
-                UtcNow = () => _now,
-            };
+                ShortTimeout);
     }
 }

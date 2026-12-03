@@ -27,6 +27,7 @@ namespace GDF.Ads.Internal
         private readonly IAdsBanner _banner;
         private readonly IAdsInterstitial _interstitial;
         private readonly IAdsRewarded _rewarded;
+        private readonly IAdsClock _clock;
         private readonly ILocalDataStorage _storage;
         private readonly IPublisher<RewardedAdFinishedMessage> _rewardedFinishedPublisher;
         private readonly IPublisher<InterstitialAdFinishedMessage> _interstitialFinishedPublisher;
@@ -45,6 +46,7 @@ namespace GDF.Ads.Internal
         /// <param name="interstitial">Interstitial adapter, or <see langword="null"/>.</param>
         /// <param name="rewarded">Rewarded-video adapter, or <see langword="null"/>.</param>
         /// <param name="storage">Storage that persists <see cref="AdsStateData"/>.</param>
+        /// <param name="clock">Time source of the daily caps; <see cref="SystemAdsClock"/> for the device clock.</param>
         /// <param name="rewardedFinishedPublisher">Channel for <see cref="RewardedAdFinishedMessage"/>.</param>
         /// <param name="interstitialFinishedPublisher">Channel for <see cref="InterstitialAdFinishedMessage"/>.</param>
         /// <param name="adsDisabledChangedPublisher">Channel for <see cref="AdsDisabledChangedMessage"/>.</param>
@@ -58,6 +60,7 @@ namespace GDF.Ads.Internal
             IAdsInterstitial interstitial,
             IAdsRewarded rewarded,
             ILocalDataStorage storage,
+            IAdsClock clock,
             IPublisher<RewardedAdFinishedMessage> rewardedFinishedPublisher,
             IPublisher<InterstitialAdFinishedMessage> interstitialFinishedPublisher,
             IPublisher<AdsDisabledChangedMessage> adsDisabledChangedPublisher,
@@ -68,15 +71,13 @@ namespace GDF.Ads.Internal
             _interstitial = interstitial;
             _rewarded = rewarded;
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
+            _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _rewardedFinishedPublisher = rewardedFinishedPublisher ?? throw new ArgumentNullException(nameof(rewardedFinishedPublisher));
             _interstitialFinishedPublisher = interstitialFinishedPublisher ?? throw new ArgumentNullException(nameof(interstitialFinishedPublisher));
             _adsDisabledChangedPublisher = adsDisabledChangedPublisher ?? throw new ArgumentNullException(nameof(adsDisabledChangedPublisher));
             _loadTimeout = loadTimeout > TimeSpan.Zero ? loadTimeout.Value : DefaultLoadTimeout;
             LoadState();
         }
-
-        /// <summary>UTC clock for the daily caps; tests replace it. Not a constructor parameter, so every DI container picks the public constructor.</summary>
-        internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
 
         /// <inheritdoc />
         public bool AdsDisabled => _adsDisabled;
@@ -335,7 +336,7 @@ namespace GDF.Ads.Internal
 
         private int CurrentUtcDay()
         {
-            DateTime now = UtcNow();
+            DateTime now = _clock.UtcNow;
             return now.Year * 10000 + now.Month * 100 + now.Day;
         }
     }

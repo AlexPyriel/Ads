@@ -1,0 +1,21 @@
+{
+    "name": "GDF.Ads.Tests.VContainer",
+    "rootNamespace": "",
+    "references": [
+        "GDF.Ads",
+        "GDF.Ads.Installers.VContainer",
+        "VContainer"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [ "nunit.framework.dll" ],
+    "autoReferenced": false,
+    "defineConstraints": [ "UNITY_INCLUDE_TESTS", "ADS_VCONTAINER" ],
+    "versionDefines": [
+        { "name": "jp.hadashikick.vcontainer", "expression": "", "define": "ADS_VCONTAINER" }
+    ],
+    "noEngineReferences": false,
+    "optionalUnityReferences": [ "TestAssemblies" ]
+}

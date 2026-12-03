@@ -57,12 +57,20 @@ namespace GDF.Ads.Tests.EditMode
             _subscriptions.Dispose();
         }
 
+        private static readonly IAdsClock Clock = new Internal.SystemAdsClock();
+
+        [Test]
+        public void Ctor_NullClock_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new Internal.AdsService(null, null, null, null, _storage, null, _rewardedPublisher, _interstitialPublisher, _disabledPublisher));
+        }
+
         [Test]
         public void Ctor_NullPublisher_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new Internal.AdsService(null, null, null, null, _storage, null, _interstitialPublisher, _disabledPublisher));
-            Assert.Throws<ArgumentNullException>(() => new Internal.AdsService(null, null, null, null, _storage, _rewardedPublisher, null, _disabledPublisher));
-            Assert.Throws<ArgumentNullException>(() => new Internal.AdsService(null, null, null, null, _storage, _rewardedPublisher, _interstitialPublisher, null));
+            Assert.Throws<ArgumentNullException>(() => new Internal.AdsService(null, null, null, null, _storage, Clock, null, _interstitialPublisher, _disabledPublisher));
+            Assert.Throws<ArgumentNullException>(() => new Internal.AdsService(null, null, null, null, _storage, Clock, _rewardedPublisher, null, _disabledPublisher));
+            Assert.Throws<ArgumentNullException>(() => new Internal.AdsService(null, null, null, null, _storage, Clock, _rewardedPublisher, _interstitialPublisher, null));
         }
 
         [UnityTest]
@@ -167,7 +175,7 @@ namespace GDF.Ads.Tests.EditMode
         private Internal.AdsService CreateService(IAdsInterstitial interstitial = null, IAdsRewarded rewarded = null)
         {
             return new Internal.AdsService(
-                null, null, interstitial, rewarded, _storage,
+                null, null, interstitial, rewarded, _storage, Clock,
                 _rewardedPublisher, _interstitialPublisher, _disabledPublisher);
         }
 
